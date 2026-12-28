@@ -82,3 +82,24 @@ def get_grouped_average(df, group_column, value_column):
     )
 
     return result.to_dict(orient="records")
+
+
+def get_grouped_count(df, group_column):
+
+    if group_column not in df.columns:
+        raise ValueError(
+            f"Column '{group_column}' not found."
+        )
+
+    result = (
+        df.groupby(group_column, dropna=False)
+        .size()
+        .reset_index(name="employee_count")
+        .sort_values(
+            by="employee_count",
+            ascending=False
+        )
+    )
+
+    return result.to_dict(orient="records")
+

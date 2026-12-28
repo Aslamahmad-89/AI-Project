@@ -1,10 +1,10 @@
-
 from src.analytics.tools import (
     get_dataset_overview,
     get_column_summary,
     get_numeric_statistics,
     get_category_counts,
-    get_grouped_average
+    get_grouped_average,
+    get_grouped_count
 )
 
 
@@ -93,6 +93,23 @@ AVAILABLE_TOOLS = [
                 "required": ["group_column", "value_column"]
             }
         }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_grouped_count",
+            "description": "Count records in each category of a column and sort by count descending.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "group_column": {
+                        "type": "string",
+                        "description": "Column used for grouping and counting records."
+                    }
+                },
+                "required": ["group_column"]
+            }
+        }
     }
 ]
 
@@ -129,6 +146,12 @@ def execute_tool(tool_name, arguments, df):
             df,
             arguments["group_column"],
             arguments["value_column"]
+        )
+
+    elif tool_name == "get_grouped_count":
+        return get_grouped_count(
+            df,
+            arguments["group_column"]
         )
 
     else:
