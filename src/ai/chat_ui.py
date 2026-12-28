@@ -1,4 +1,3 @@
-
 import streamlit as st
 
 from src.ai.agent import ask_agent
@@ -10,7 +9,7 @@ def render_ai_chat(df):
 
     st.caption(
         "Ask questions about your uploaded dataset "
-        "using natural language."
+        "and generate charts using natural language."
     )
 
     # Initialize chat history
@@ -19,14 +18,24 @@ def render_ai_chat(df):
 
     # Clear conversation
     if st.button("Clear conversation"):
+
         st.session_state.ai_chat_history = []
         st.rerun()
 
-    # Display previous messages
-    for message in st.session_state.ai_chat_history:
+    # Display previous messages and charts
+    for i, message in enumerate(st.session_state.ai_chat_history):
 
         with st.chat_message(message["role"]):
+
             st.markdown(message["content"])
+
+            if message.get("chart") is not None:
+
+                st.plotly_chart(
+                    message["chart"],
+                    use_container_width=True,
+                    key=f"history_chart_{i}"
+                )
 
     # Chat input
     user_question = st.chat_input(
@@ -39,7 +48,7 @@ def render_ai_chat(df):
             st.warning("Please upload a dataset first.")
             return
 
-        # Display user question
+        # Save and display user question
         st.session_state.ai_chat_history.append({
             "role": "user",
             "content": user_question
@@ -53,16 +62,29 @@ def render_ai_chat(df):
 
             with st.spinner("Analyzing your question..."):
 
-                answer = ask_agent(
-                   df,
-                   user_question,
-                   chat_history=st.session_state.ai_chat_history[:-1]
+                response = ask_agent(
+                    df,
+                    user_question,
+                    chat_history=st.session_state.ai_chat_history[:-1]
                 )
+
+                answer = response["answer"]
+                chart = response["chart"]
 
                 st.markdown(answer)
 
-        # Save assistant response
+                # Display generated chart
+                if chart is not None:
+
+                    st.plotly_chart(
+                        chart,
+                        use_container_width=True,
+                        key=f"new_chart_{len(st.session_state.ai_chat_history)}"
+                    )
+
+        # Save assistant response and chart
         st.session_state.ai_chat_history.append({
             "role": "assistant",
-            "content": answer
+            "content": answer,
+            "chart": chart
         })
