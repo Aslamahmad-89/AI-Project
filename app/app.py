@@ -14,6 +14,7 @@ from src.ai.context_builder import (
     build_dataset_context,
     context_to_text
 )
+from src.ai.chat_ui import render_ai_chat
 
 
 def main():
@@ -222,10 +223,13 @@ def main():
         st.caption(
             f"Memory usage: {profile['memory_usage_mb']} MB"
         )
+        render_ai_chat(df)
 
     except Exception as error:
 
         st.error(str(error))
+
+        
 
 
 if __name__ == "__main__":

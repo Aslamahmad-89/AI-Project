@@ -36,7 +36,8 @@ Instructions:
 """
 
 
-def ask_agent(df, question):
+
+def ask_agent(df, question, chat_history=None):
 
     if df is None or df.empty:
         return "Please upload a valid dataset."
@@ -46,7 +47,6 @@ def ask_agent(df, question):
 
     try:
 
-        # Build dataset context
         context = build_dataset_context(df)
         context_text = context_to_text(context)
 
@@ -58,14 +58,27 @@ def ask_agent(df, question):
                     + "\n\nDATASET CONTEXT:\n"
                     + context_text
                 )
-            },
-            {
-                "role": "user",
-                "content": question
             }
         ]
 
-        # First LLM call: decide whether to use a tool
+        # Add previous conversation
+        if chat_history:
+
+            for message in chat_history[-10:]:
+
+                if message.get("role") in ["user", "assistant"]:
+                    messages.append({
+                        "role": message["role"],
+                        "content": message["content"]
+                    })
+
+        # Add current question
+        messages.append({
+            "role": "user",
+            "content": question
+        })
+
+        # First LLM call
         response = chat(
             model=MODEL_NAME,
             messages=messages,
@@ -74,20 +87,19 @@ def ask_agent(df, question):
 
         tool_calls = response.message.tool_calls
 
-        # If the model did not request a tool
         if not tool_calls:
             return response.message.content
 
-        # Add the assistant's tool-call message
         messages.append(response.message)
 
-        # Execute approved tool calls
+        # Execute approved tools
         for tool_call in tool_calls:
 
             tool_name = tool_call.function.name
             arguments = tool_call.function.arguments
 
             try:
+
                 result = execute_tool(
                     tool_name,
                     arguments,
@@ -115,7 +127,7 @@ def ask_agent(df, question):
                 )
             })
 
-        # Second LLM call: explain the actual tool results
+        # Final LLM response
         final_response = chat(
             model=MODEL_NAME,
             messages=messages
@@ -125,7 +137,4 @@ def ask_agent(df, question):
 
     except Exception as error:
 
-        return (
-            "AI Agent could not process the question. "
-            f"Error: {error}"
-        )
+        return f"Unable to process question: {error}"
