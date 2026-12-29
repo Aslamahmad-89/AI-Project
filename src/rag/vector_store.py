@@ -105,3 +105,42 @@ def search_documents(question, top_k=3):
         })
 
     return retrieved_documents
+
+def list_document_sources():
+
+    collection = get_collection()
+
+    if collection.count() == 0:
+        return []
+
+    results = collection.get(
+        include=["metadatas"]
+    )
+
+    sources = set()
+
+    for metadata in results.get("metadatas", []):
+
+        if metadata and metadata.get("source"):
+            sources.add(metadata["source"])
+
+    return sorted(sources)
+
+
+def delete_document(source_name):
+
+    collection = get_collection()
+
+    results = collection.get(
+        where={"source": source_name},
+        include=["metadatas"]
+    )
+
+    document_ids = results.get("ids", [])
+
+    if not document_ids:
+        return 0
+
+    collection.delete(ids=document_ids)
+
+    return len(document_ids)

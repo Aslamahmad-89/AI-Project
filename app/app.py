@@ -45,6 +45,12 @@ from src.ai.context_builder import (
 
 from src.ai.chat_ui import render_ai_chat
 
+from src.rag.vector_store import (
+    list_document_sources,
+    delete_document
+)
+
+
 
 def apply_dataset_filters(df):
 
@@ -416,6 +422,48 @@ def main():
                             f"File: {source['filename']} | "
                             f"Chunk: {source['chunk_index']}"
                         )
+
+
+        st.divider()
+
+        st.subheader("Manage Uploaded Documents")
+
+        document_sources = list_document_sources()
+
+        if document_sources:
+
+            st.write(
+                f"Total uploaded documents: {len(document_sources)}"
+            )
+
+            selected_document = st.selectbox(
+                "Select a document to manage",
+                document_sources,
+                key="manage_document_select"
+            )
+
+            if st.button(
+                "Delete Selected Document",
+                key="delete_selected_document"
+            ):
+
+                deleted_chunks = delete_document(
+                    selected_document
+                )
+
+                if deleted_chunks > 0:
+                    st.success(
+                        f"Deleted {selected_document} "
+                        f"and {deleted_chunks} stored chunks."
+                    )
+                    st.rerun()
+
+                else:
+                    st.warning("No stored chunks found.")
+
+        else:
+            st.info("No documents have been uploaded yet.")
+
 
 
     except Exception as error:
