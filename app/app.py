@@ -11,6 +11,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from src.analytics.insights import generate_business_insights
+from src.ai.insight_explainer import explain_business_insights
 
 
 from src.data.loader import load_dataset
@@ -231,6 +232,25 @@ def main():
                 st.markdown(f"**{index}.** {insight}")
         else:
             st.info("No business insights available for this dataset.")
+
+                # -----------------------------------------
+        # AI POWERED BUSINESS REPORT
+        # -----------------------------------------
+        st.divider()
+        st.header("AI Powered Business Report")
+
+        st.write(
+            "Generate a business-friendly explanation "
+            "of the dataset findings using AI."
+        )
+
+        if st.button("Generate AI Business Report"):
+            with st.spinner("AI is analyzing business insights..."):
+                ai_report = explain_business_insights(
+                    business_insights
+                )
+            st.markdown(ai_report)
+    
 
 
         # AUTOMATED DATA ANALYSIS
