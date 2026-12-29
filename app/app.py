@@ -13,6 +13,10 @@ if str(PROJECT_ROOT) not in sys.path:
 from src.analytics.insights import generate_business_insights
 from src.ai.insight_explainer import explain_business_insights
 
+from src.rag.document_manager import process_uploaded_document
+from src.rag.rag_engine import ask_document_question
+
+
 
 from src.data.loader import load_dataset
 from src.data.profiler import generate_profile
@@ -331,6 +335,88 @@ def main():
         st.header("AI Data Analyst Copilot")
         st.write("Ask questions about your filtered dataset and get AI-powered analytical explanations.")
         render_ai_chat(filtered_df)
+
+
+        st.divider()
+
+        st.header("Business Document Intelligence")
+        st.write(
+            "Upload business documents and ask questions "
+            "using AI-powered document retrieval."
+        )
+
+        uploaded_docs = st.file_uploader(
+            "Upload PDF or TXT documents",
+            type=["pdf", "txt"],
+            accept_multiple_files=True,
+            key="rag_document_uploader"
+        )
+
+        if st.button("Process Documents", key="process_rag_documents"):
+
+            if not uploaded_docs:
+                st.warning("Please upload at least one document.")
+
+            else:
+                upload_results = []
+
+                for uploaded_file in uploaded_docs:
+
+                    try:
+                        with st.spinner(
+                            f"Processing {uploaded_file.name}..."
+                        ):
+                            result = process_uploaded_document(
+                                uploaded_file
+                            )
+
+                        upload_results.append(result)
+
+                        st.success(
+                            f"{result['filename']}: "
+                            f"{result['chunks']} chunks stored."
+                        )
+
+                    except Exception as error:
+                        st.error(
+                            f"Could not process {uploaded_file.name}: {error}"
+                        )
+
+        # Document question-answering interface
+
+        st.subheader("Ask Questions About Your Documents")
+
+        document_question = st.text_input(
+            "Enter your question",
+            key="rag_question_input",
+            placeholder="Example: What is the company's leave policy?"
+        )
+
+        if st.button("Ask Documents", key="ask_rag_question"):
+
+            if not document_question.strip():
+                st.warning("Please enter a question.")
+
+            else:
+                with st.spinner("Searching documents and generating answer..."):
+
+                    result = ask_document_question(
+                        document_question,
+                        top_k=3
+                    )
+
+                st.markdown("### AI Answer")
+                st.write(result["answer"])
+
+                if result["sources"]:
+                    st.markdown("### Retrieved Sources")
+
+                    for source in result["sources"]:
+                        st.caption(
+                            f"File: {source['filename']} | "
+                            f"Chunk: {source['chunk_index']}"
+                        )
+
 
     except Exception as error:
         st.error(f"Application Error: {error}")
