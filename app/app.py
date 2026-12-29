@@ -48,7 +48,10 @@ from src.ai.chat_ui import render_ai_chat
 from src.rag.vector_store import (
     list_document_sources,
     delete_document
-)
+) 
+
+from src.ai.hybrid_engine import ask_hybrid_question
+
 
 
 
@@ -462,7 +465,73 @@ def main():
                     st.warning("No stored chunks found.")
 
         else:
-            st.info("No documents have been uploaded yet.")
+            st.info("No documents have been uploaded yet.") 
+
+
+        st.divider()
+
+        st.header("Hybrid AI Intelligence")
+
+        st.write(
+            "Ask questions using both your uploaded dataset "
+            "and business documents."
+        )
+
+        hybrid_question = st.text_input(
+            "Ask a question about your data and documents",
+            placeholder=(
+                "Example: What employee patterns are visible "
+                "and what benefits does the company provide?"
+            ),
+            key="hybrid_question_input"
+        )
+
+        if st.button(
+            "Analyze Dataset + Documents",
+            key="hybrid_analyze_button"
+        ):
+
+            if not hybrid_question.strip():
+
+                st.warning("Please enter a question.")
+
+            else:
+
+                with st.spinner(
+                    "Analyzing dataset and retrieving documents..."
+                ):
+
+                    result = ask_hybrid_question(
+                        filtered_df,
+                        hybrid_question,
+                        top_k=3
+                    )
+
+                st.markdown("### Hybrid AI Answer")
+                st.markdown(result["answer"])
+
+                st.caption(
+                    f"Dataset findings available: "
+                    f"{result['dataset_findings_used']}"
+                )
+
+                if result["sources"]:
+
+                    st.markdown("### Document Sources")
+
+                    for source in result["sources"]:
+
+                        st.caption(
+                            f"{source['filename']} | "
+                            f"Chunk: {source['chunk_index']}"
+                        )
+
+                else:
+
+                    st.info(
+                        "No relevant document sources were retrieved."
+                    )
+
 
 
 
