@@ -10,6 +10,9 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from src.analytics.insights import generate_business_insights
+
+
 from src.data.loader import load_dataset
 from src.data.profiler import generate_profile
 
@@ -208,9 +211,27 @@ def main():
         st.subheader("Filtered Dataset Preview")
         st.dataframe(filtered_df.head(10), use_container_width=True)
 
+        
+
         # BUSINESS KPI DASHBOARD
         st.divider()
         render_kpi_dashboard(filtered_df)
+
+                # -----------------------------------------
+        # AUTOMATED BUSINESS INSIGHTS
+        # -----------------------------------------
+        st.divider()
+        st.header("Automated Business Insights")
+
+        with st.spinner("Generating business insights..."):
+            business_insights = generate_business_insights(filtered_df)
+
+        if business_insights:
+            for index, insight in enumerate(business_insights, start=1):
+                st.markdown(f"**{index}.** {insight}")
+        else:
+            st.info("No business insights available for this dataset.")
+
 
         # AUTOMATED DATA ANALYSIS
         st.divider()
