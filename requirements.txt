@@ -8,3 +8,6 @@ python-dotenv
 pytest
 ollama
 reportlab
+chromadb
+pypdf
+ollama
