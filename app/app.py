@@ -1,4 +1,3 @@
-
 import streamlit as st
 import sys
 from pathlib import Path
@@ -23,6 +22,14 @@ from src.analytics.eda import (
     correlation_report
 )
 
+from src.analytics.kpi_dashboard import (
+    calculate_hr_kpis,
+    department_attrition_chart,
+    gender_distribution_chart,
+    job_role_income_chart,
+    age_distribution_chart
+)
+
 from src.ai.context_builder import (
     build_dataset_context,
     context_to_text
@@ -38,17 +45,11 @@ def apply_dataset_filters(df):
     st.sidebar.header("Dataset Filters")
     st.sidebar.caption("Filter your data interactively.")
 
-    # Reset filters
     if st.sidebar.button("Reset All Filters"):
         for key in list(st.session_state.keys()):
             if key.startswith("filter_cat_") or key.startswith("filter_num_"):
                 del st.session_state[key]
-
         st.rerun()
-
-    # -----------------------------------------
-    # CATEGORICAL FILTERS
-    # -----------------------------------------
 
     st.sidebar.subheader("Categorical Filters")
 
@@ -62,9 +63,7 @@ def apply_dataset_filters(df):
     ]
 
     for col in categorical_columns:
-
         options = df[col].dropna().unique().tolist()
-
         selected_values = st.sidebar.multiselect(
             f"Select {col}",
             options=options,
@@ -72,20 +71,11 @@ def apply_dataset_filters(df):
             format_func=str,
             key=f"filter_cat_{col}"
         )
-
-        # Apply filter only when selection differs from all options
         if len(selected_values) < len(options):
-
-            filtered_df = filtered_df[
-                filtered_df[col].isin(selected_values)
-            ]
+            filtered_df = filtered_df[filtered_df[col].isin(selected_values)]
 
     if not categorical_columns:
         st.sidebar.info("No suitable categorical columns found.")
-
-    # -----------------------------------------
-    # NUMERICAL FILTERS
-    # -----------------------------------------
 
     st.sidebar.divider()
     st.sidebar.subheader("Numerical Filters")
@@ -93,27 +83,18 @@ def apply_dataset_filters(df):
     numeric_columns = df.select_dtypes(include="number").columns.tolist()
 
     for col in numeric_columns:
-
         values = df[col].dropna()
-
         if values.empty:
             continue
 
         minimum = float(values.min())
         maximum = float(values.max())
 
-        if not math.isfinite(minimum) or not math.isfinite(maximum):
+        if not math.isfinite(minimum) or not math.isfinite(maximum) or minimum == maximum:
             continue
 
-        if minimum == maximum:
-            continue
-
-        is_integer = pd.api.types.is_integer_dtype(df[col])
-
-        if is_integer:
-            minimum = int(minimum)
-            maximum = int(maximum)
-            step = 1
+        if pd.api.types.is_integer_dtype(df[col]):
+            minimum, maximum, step = int(minimum), int(maximum), 1
         else:
             step = (maximum - minimum) / 100
 
@@ -127,18 +108,51 @@ def apply_dataset_filters(df):
         )
 
         if selected_range != (minimum, maximum):
-
             filtered_df = filtered_df[
-                filtered_df[col].between(
-                    selected_range[0],
-                    selected_range[1],
-                    inclusive="both"
-                )
+                filtered_df[col].between(selected_range[0], selected_range[1], inclusive="both")
             ]
 
     return filtered_df
 
 
+def render_kpi_dashboard(df):
+
+    st.header("Business KPI Dashboard")
+
+    kpis = calculate_hr_kpis(df)
+
+    col1, col2, col3 = st.columns(3)
+    col1.metric("Total Employees", kpis["total_employees"])
+    col2.metric("Attrition Count", kpis.get("attrition_count", "N/A"))
+    col3.metric("Attrition Rate", f"{kpis['attrition_rate']}%" if "attrition_rate" in kpis else "N/A")
+
+    col4, col5, col6 = st.columns(3)
+    col4.metric("Average Monthly Income", f"{kpis['average_monthly_income']:,.2f}" if "average_monthly_income" in kpis else "N/A")
+    col5.metric("Average Employee Age", kpis.get("average_age", "N/A"))
+    col6.metric("Average Job Satisfaction", kpis.get("average_job_satisfaction", "N/A"))
+
+    st.divider()
+    st.subheader("Business Analytics")
+
+    col1, col2 = st.columns(2)
+    with col1:
+        fig = department_attrition_chart(df)
+        if fig is not None:
+            st.plotly_chart(fig, use_container_width=True)
+    with col2:
+        fig = gender_distribution_chart(df)
+        if fig is not None:
+            st.plotly_chart(fig, use_container_width=True)
+
+    col3, col4 = st.columns(2)
+    with col3:
+        fig = job_role_income_chart(df)
+        if fig is not None:
+            st.plotly_chart(fig, use_container_width=True)
+    with col4:
+        fig = age_distribution_chart(df)
+        if fig is not None:
+            st.plotly_chart(fig, use_container_width=True)
 def main():
 
     st.set_page_config(
@@ -148,34 +162,17 @@ def main():
     )
 
     st.title("AI Business Intelligence Copilot")
-
-    st.markdown(
-        "### Your intelligent business data analysis workspace"
-    )
-
-    st.write(
-        "Upload your business dataset to explore "
-        "its structure, quality and statistics."
-    )
-
+    st.markdown("### Your intelligent business data analysis workspace")
+    st.write("Upload your business dataset to explore its structure, quality and statistics.")
     st.divider()
 
-    # -----------------------------------------
-    # DATASET UPLOAD
-    # -----------------------------------------
-
-    uploaded_file = st.file_uploader(
-        "Upload CSV or Excel file",
-        type=["csv", "xlsx"]
-    )
+    uploaded_file = st.file_uploader("Upload CSV or Excel file", type=["csv", "xlsx"])
 
     if uploaded_file is None:
         st.info("Upload a dataset to get started.")
         return
 
     try:
-
-        # Original dataset
         df = load_dataset(uploaded_file)
 
         if df is None or df.empty:
@@ -183,222 +180,118 @@ def main():
             return
 
         original_profile = generate_profile(df)["profile"]
-
         st.success("Dataset uploaded successfully!")
 
-        # -----------------------------------------
         # ORIGINAL DATASET OVERVIEW
-        # -----------------------------------------
-
         st.header("Original Dataset Overview")
-
         col1, col2, col3, col4 = st.columns(4)
-
         col1.metric("Total Rows", original_profile["total_rows"])
         col2.metric("Total Columns", original_profile["total_columns"])
         col3.metric("Missing Values", original_profile["missing_values"])
         col4.metric("Duplicate Rows", original_profile["duplicate_rows"])
-
         st.divider()
 
-        # -----------------------------------------
         # INTERACTIVE FILTERS
-        # -----------------------------------------
-
         filtered_df = apply_dataset_filters(df)
-
         st.header("Filtered Dataset Overview")
-
         col1, col2, col3 = st.columns(3)
-
         col1.metric("Original Rows", len(df))
         col2.metric("Filtered Rows", len(filtered_df))
-        col3.metric(
-            "Rows Removed",
-            len(df) - len(filtered_df)
-        )
+        col3.metric("Rows Removed", len(df) - len(filtered_df))
 
         if filtered_df.empty:
-            st.warning(
-                "No records match the selected filters. "
-                "Reset or change your filters."
-            )
+            st.warning("No records match the selected filters. Reset or change your filters.")
             return
 
-        # -----------------------------------------
         # FILTERED DATASET PREVIEW
-        # -----------------------------------------
-
         st.divider()
         st.subheader("Filtered Dataset Preview")
+        st.dataframe(filtered_df.head(10), use_container_width=True)
 
-        st.dataframe(
-            filtered_df.head(10),
-            use_container_width=True
-        )
+        # BUSINESS KPI DASHBOARD
+        st.divider()
+        render_kpi_dashboard(filtered_df)
 
-        # -----------------------------------------
         # AUTOMATED DATA ANALYSIS
-        # -----------------------------------------
-
         st.divider()
         st.header("Automated Data Analysis")
-
         overview = dataset_overview(filtered_df)
 
         st.subheader("Dataset Quality Overview")
-
         col1, col2, col3, col4 = st.columns(4)
-
         col1.metric("Total Rows", overview["total_rows"])
         col2.metric("Total Columns", overview["total_columns"])
         col3.metric("Missing Values", overview["missing_values"])
         col4.metric("Duplicate Rows", overview["duplicate_rows"])
+        st.caption(f"Memory Usage: {overview['memory_usage_mb']} MB")
 
-        st.caption(
-            f"Memory Usage: {overview['memory_usage_mb']} MB"
-        )
-
-        # Missing Values
         st.subheader("Missing Values Analysis")
-
         missing_report = missing_values_report(filtered_df)
-
-        missing_report = missing_report[
-            missing_report["missing_count"] > 0
-        ]
-
+        missing_report = missing_report[missing_report["missing_count"] > 0]
         if missing_report.empty:
             st.success("No missing values found!")
         else:
-            st.dataframe(
-                missing_report,
-                use_container_width=True
-            )
+            st.dataframe(missing_report, use_container_width=True)
 
-        # Duplicate Analysis
         st.subheader("Duplicate Records")
-
         duplicates = duplicate_report(filtered_df)
+        st.write(f"Duplicate Rows: {duplicates['duplicate_count']}")
+        st.write(f"Unique Rows: {duplicates['unique_rows']}")
 
-        st.write(
-            f"Duplicate Rows: {duplicates['duplicate_count']}"
-        )
-
-        st.write(
-            f"Unique Rows: {duplicates['unique_rows']}"
-        )
-
-        # Numerical Analysis
         st.subheader("Numerical Statistics")
-
         num_summary = numerical_summary(filtered_df)
-
         if num_summary.empty:
             st.info("No numerical columns found.")
         else:
-            st.dataframe(
-                num_summary,
-                use_container_width=True
-            )
+            st.dataframe(num_summary, use_container_width=True)
 
-        # Categorical Analysis
         st.subheader("Categorical Analysis")
-
         cat_summary = categorical_summary(filtered_df)
-
         if cat_summary.empty:
             st.info("No categorical columns found.")
         else:
-            st.dataframe(
-                cat_summary,
-                use_container_width=True
-            )
+            st.dataframe(cat_summary, use_container_width=True)
 
-        # Correlation Analysis
         st.subheader("Feature Correlation")
-
         corr = correlation_report(filtered_df)
-
         if corr.empty:
-            st.info(
-                "Not enough numerical columns for correlation."
-            )
+            st.info("Not enough numerical columns for correlation.")
         else:
-            st.dataframe(
-                corr,
-                use_container_width=True
-            )
+            st.dataframe(corr, use_container_width=True)
 
-        # -----------------------------------------
         # AI DATASET UNDERSTANDING
-        # -----------------------------------------
-
         st.divider()
         st.header("AI Dataset Understanding")
-
         with st.expander("View Generated Dataset Context"):
-
             dataset_context = build_dataset_context(filtered_df)
+            st.text(context_to_text(dataset_context))
 
-            st.text(
-                context_to_text(dataset_context)
-            )
-
-        # -----------------------------------------
         # DETAILED COLUMN INFORMATION
-        # -----------------------------------------
-
         st.divider()
         st.header("Detailed Column Information")
-
         filtered_results = generate_profile(filtered_df)
 
         st.subheader("Column Data Types")
-
-        st.dataframe(
-            filtered_results["data_types"],
-            use_container_width=True
-        )
+        st.dataframe(filtered_results["data_types"], use_container_width=True)
 
         st.subheader("Missing Values Report")
-
-        st.dataframe(
-            filtered_results["missing_report"],
-            use_container_width=True
-        )
+        st.dataframe(filtered_results["missing_report"], use_container_width=True)
 
         st.subheader("Numerical Statistics")
-
         if not filtered_results["numeric_summary"].empty:
-            st.dataframe(
-                filtered_results["numeric_summary"],
-                use_container_width=True
-            )
+            st.dataframe(filtered_results["numeric_summary"], use_container_width=True)
         else:
             st.info("No numerical columns found.")
 
-        st.caption(
-            f"Filtered Dataset Memory Usage: "
-            f"{filtered_results['profile']['memory_usage_mb']} MB"
-        )
+        st.caption(f"Filtered Dataset Memory Usage: {filtered_results['profile']['memory_usage_mb']} MB")
 
-        # -----------------------------------------
         # AI CHAT INTERFACE
-        # -----------------------------------------
-
         st.divider()
         st.header("AI Data Analyst Copilot")
-
-        st.write(
-            "Ask questions about your filtered dataset "
-            "and get AI-powered analytical explanations."
-        )
-
+        st.write("Ask questions about your filtered dataset and get AI-powered analytical explanations.")
         render_ai_chat(filtered_df)
 
     except Exception as error:
-
         st.error(f"Application Error: {error}")
 
 
