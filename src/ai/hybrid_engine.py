@@ -1,19 +1,30 @@
-
 import ollama
 
 from src.analytics.insights import generate_business_insights
-from src.rag.vector_store import search_documents
+
+from src.rag.vector_store import (
+    search_documents,
+    validate_workspace
+)
 
 
 LLM_MODEL = "qwen2.5:3b"
 
 
-def ask_hybrid_question(df, question, top_k=3):
+def ask_hybrid_question(
+    df,
+    question,
+    top_k=3,
+    workspace_id="default"
+):
+
+    workspace_id = validate_workspace(workspace_id)
 
     if not question or not question.strip():
         return {
             "answer": "Please enter a question.",
-            "sources": []
+            "sources": [],
+            "dataset_findings_used": 0
         }
 
     # 1. Get verified dataset findings
@@ -30,10 +41,11 @@ def ask_hybrid_question(df, question, top_k=3):
     if not dataset_context:
         dataset_context = "No dataset findings are available."
 
-    # 2. Retrieve relevant document chunks
+    # 2. Retrieve documents from current workspace only
     retrieved_chunks = search_documents(
         question,
-        top_k=top_k
+        top_k=top_k,
+        workspace_id=workspace_id
     )
 
     document_context_parts = []
