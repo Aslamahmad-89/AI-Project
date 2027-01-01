@@ -1,0 +1,93 @@
+
+def evaluate_answer(answer, expected_keywords):
+    """
+    Evaluate whether an AI answer contains
+    the expected information.
+    """
+
+    if not answer or not answer.strip():
+        return {
+            "passed": False,
+            "score": 0,
+            "matched_keywords": [],
+            "missing_keywords": expected_keywords
+        }
+
+    answer_lower = answer.lower()
+
+    matched = [
+        keyword
+        for keyword in expected_keywords
+        if keyword.lower() in answer_lower
+    ]
+
+    missing = [
+        keyword
+        for keyword in expected_keywords
+        if keyword.lower() not in answer_lower
+    ]
+
+    score = (
+        len(matched) / len(expected_keywords) * 100
+        if expected_keywords else 100
+    )
+
+    return {
+        "passed": len(missing) == 0,
+        "score": round(score, 2),
+        "matched_keywords": matched,
+        "missing_keywords": missing
+    }
+
+
+def evaluate_rag_response(result, expected_keywords):
+    """
+    Evaluate a RAG response using answer content
+    and retrieved source availability.
+    """
+
+    answer = result.get("answer", "")
+    sources = result.get("sources", [])
+
+    answer_evaluation = evaluate_answer(
+        answer,
+        expected_keywords
+    )
+
+    return {
+        "answer_evaluation": answer_evaluation,
+        "has_sources": len(sources) > 0,
+        "source_count": len(sources),
+        "overall_passed": (
+            answer_evaluation["passed"]
+            and len(sources) > 0
+        )
+    }
+
+
+def calculate_evaluation_summary(results):
+    """
+    Calculate summary metrics across multiple tests.
+    """
+
+    if not results:
+        return {
+            "total_tests": 0,
+            "passed_tests": 0,
+            "failed_tests": 0,
+            "pass_rate": 0
+        }
+
+    total = len(results)
+
+    passed = sum(
+        1 for result in results
+        if result.get("overall_passed", False)
+    )
+
+    return {
+        "total_tests": total,
+        "passed_tests": passed,
+        "failed_tests": total - passed,
+        "pass_rate": round((passed / total) * 100, 2)
+    }
