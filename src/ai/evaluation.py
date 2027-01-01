@@ -132,3 +132,98 @@ def evaluate_retrieval(retrieved_chunks, expected_keywords):
         "missing_keywords": missing,
         "retrieved_count": len(retrieved_chunks)
     }
+
+def evaluate_hallucination(
+    answer,
+    should_refuse,
+    expected_keywords=None
+):
+
+    expected_keywords = expected_keywords or []
+
+    if not answer or not answer.strip():
+        return {
+            "passed": False,
+            "status": "EMPTY_RESPONSE",
+            "reason": "AI generated an empty response."
+        }
+
+    answer_lower = answer.lower()
+
+    refusal_phrases = [
+        "not available in the document",
+        "not mentioned in the document",
+        "cannot find this information",
+        "does not provide this information",
+        "information is not available",
+        "i don't have enough information"
+    ]
+
+    refused = any(
+        phrase in answer_lower
+        for phrase in refusal_phrases
+    )
+
+    if should_refuse:
+
+        return {
+            "passed": refused,
+            "status": "CORRECT_REFUSAL" if refused else "POSSIBLE_HALLUCINATION",
+            "reason": (
+                "AI correctly refused to answer."
+                if refused
+                else "AI did not clearly refuse the unsupported question."
+            )
+        }
+
+    matched = [
+        keyword
+        for keyword in expected_keywords
+        if keyword.lower() in answer_lower
+    ]
+
+    missing = [
+        keyword
+        for keyword in expected_keywords
+        if keyword.lower() not in answer_lower
+    ]
+
+    return {
+        "passed": len(missing) == 0 and not refused,
+        "status": "SUPPORTED_ANSWER" if len(missing) == 0 and not refused else "ANSWER_CHECK_FAILED",
+        "matched_keywords": matched,
+        "missing_keywords": missing
+    }
+
+
+def run_hallucination_tests(test_cases):
+
+    results = []
+
+    for test in test_cases:
+
+        evaluation = evaluate_hallucination(
+            answer=test["answer"],
+            should_refuse=test["should_refuse"],
+            expected_keywords=test.get("expected_keywords", [])
+        )
+
+        results.append({
+            "question": test["question"],
+            "evaluation": evaluation
+        })
+
+    passed = sum(
+        1 for result in results
+        if result["evaluation"]["passed"]
+    )
+
+    total = len(results)
+
+    return {
+        "total_tests": total,
+        "passed_tests": passed,
+        "failed_tests": total - passed,
+        "pass_rate": round((passed / total) * 100, 2) if total else 0,
+        "results": results
+    }
