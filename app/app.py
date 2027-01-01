@@ -54,6 +54,9 @@ from src.ai.hybrid_engine import ask_hybrid_question
 from src.ai.evaluation import evaluate_rag_response
 from src.rag.rag_engine import ask_document_question
 
+from src.ai.evaluation import evaluate_retrieval
+from src.rag.vector_store import search_documents
+
 
 
 
@@ -581,6 +584,40 @@ def main():
                         result,
                         keywords
                     )
+
+                    retrieved_chunks = search_documents(
+            evaluation_question,
+            top_k=3
+        )
+
+        retrieval_evaluation = evaluate_retrieval(
+            retrieved_chunks,
+            keywords
+        )
+
+        st.subheader("Retrieval Quality")
+
+        st.metric(
+            "Retrieval Keyword Score",
+            f"{retrieval_evaluation['score']}%"
+        )
+
+        st.write("**Retrieved chunks:**", retrieval_evaluation["retrieved_count"])
+
+        st.write("**Matched retrieval keywords:**")
+        st.write(retrieval_evaluation["matched_keywords"])
+
+        st.write("**Missing retrieval keywords:**")
+        st.write(retrieval_evaluation["missing_keywords"])
+
+        with st.expander("Inspect retrieved document chunks"):
+
+            for index, chunk in enumerate(retrieved_chunks, start=1):
+
+                st.markdown(f"**Chunk {index}**")
+                st.write("Source:", chunk.get("source", "Unknown"))
+                st.write("Distance:", round(chunk.get("distance", 0), 4))
+                st.write(chunk.get("content", ""))
 
                 st.subheader("AI Generated Answer")
                 st.write(result.get("answer", "No answer generated."))

@@ -91,3 +91,44 @@ def calculate_evaluation_summary(results):
         "failed_tests": total - passed,
         "pass_rate": round((passed / total) * 100, 2)
     }
+
+def evaluate_retrieval(retrieved_chunks, expected_keywords):
+
+    if not retrieved_chunks:
+        return {
+            "passed": False,
+            "score": 0,
+            "matched_keywords": [],
+            "missing_keywords": expected_keywords,
+            "retrieved_count": 0
+        }
+
+    retrieved_text = " ".join(
+        chunk.get("content", "")
+        for chunk in retrieved_chunks
+    ).lower()
+
+    matched = [
+        keyword
+        for keyword in expected_keywords
+        if keyword.lower() in retrieved_text
+    ]
+
+    missing = [
+        keyword
+        for keyword in expected_keywords
+        if keyword.lower() not in retrieved_text
+    ]
+
+    score = (
+        len(matched) / len(expected_keywords) * 100
+        if expected_keywords else 100
+    )
+
+    return {
+        "passed": len(missing) == 0,
+        "score": round(score, 2),
+        "matched_keywords": matched,
+        "missing_keywords": missing,
+        "retrieved_count": len(retrieved_chunks)
+    }
