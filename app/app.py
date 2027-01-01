@@ -51,6 +51,8 @@ from src.rag.vector_store import (
 ) 
 
 from src.ai.hybrid_engine import ask_hybrid_question
+from src.ai.evaluation import evaluate_rag_response
+from src.rag.rag_engine import ask_document_question
 
 
 
@@ -531,6 +533,92 @@ def main():
                     st.info(
                         "No relevant document sources were retrieved."
                     )
+
+                            # ==========================================
+        # RAG EVALUATION LAB
+        # ==========================================
+
+        st.divider()
+
+        st.header("🧪 RAG Evaluation Lab")
+
+        st.write(
+            "Test whether the AI generates answers containing "
+            "the expected information and provides document sources."
+        )
+
+        evaluation_question = st.text_input(
+            "Enter your evaluation question:",
+            placeholder="How many paid leaves do employees receive?"
+        )
+
+        expected_keywords = st.text_input(
+            "Expected keywords (comma-separated):",
+            placeholder="20 paid leaves, health insurance"
+        )
+
+        if st.button("Run RAG Evaluation"):
+
+            if not evaluation_question.strip():
+                st.warning("Please enter an evaluation question.")
+
+            elif not expected_keywords.strip():
+                st.warning("Please enter expected keywords.")
+
+            else:
+
+                keywords = [
+                    keyword.strip()
+                    for keyword in expected_keywords.split(",")
+                    if keyword.strip()
+                ]
+
+                with st.spinner("Generating and evaluating AI response..."):
+
+                    result = ask_document_question(evaluation_question)
+
+                    evaluation = evaluate_rag_response(
+                        result,
+                        keywords
+                    )
+
+                st.subheader("AI Generated Answer")
+                st.write(result.get("answer", "No answer generated."))
+
+                st.subheader("Evaluation Results")
+
+                answer_eval = evaluation["answer_evaluation"]
+
+                col1, col2, col3 = st.columns(3)
+
+                col1.metric(
+                    "Keyword Score",
+                    f"{answer_eval['score']}%"
+                )
+
+                col2.metric(
+                    "Source Count",
+                    evaluation["source_count"]
+                )
+
+                col3.metric(
+                    "Evaluation Status",
+                    "Passed" if evaluation["overall_passed"] else "Failed"
+                )
+
+                st.write("**Matched Keywords:**")
+                st.write(answer_eval["matched_keywords"])
+
+                st.write("**Missing Keywords:**")
+                st.write(answer_eval["missing_keywords"])
+
+                st.write("**Retrieved Sources:**")
+
+                if result.get("sources"):
+                    for source in result["sources"]:
+                        st.write(source)
+                else:
+                    st.warning("No document sources retrieved.")
 
 
 
