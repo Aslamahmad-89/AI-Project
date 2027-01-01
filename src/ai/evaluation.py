@@ -227,3 +227,75 @@ def run_hallucination_tests(test_cases):
         "pass_rate": round((passed / total) * 100, 2) if total else 0,
         "results": results
     }
+
+def run_rag_evaluation_suite(test_cases):
+
+    from src.rag.rag_engine import ask_document_question
+    from src.rag.vector_store import search_documents
+
+    results = []
+
+    for test in test_cases:
+
+        question = test["question"]
+        expected_keywords = test.get("expected_keywords", [])
+        should_refuse = test.get("should_refuse", False)
+
+        # 1. Generate AI answer
+        response = ask_document_question(question)
+
+        answer = response.get("answer", "")
+        sources = response.get("sources", [])
+
+        # 2. Evaluate hallucination behaviour
+        hallucination = evaluate_hallucination(
+            answer=answer,
+            should_refuse=should_refuse,
+            expected_keywords=expected_keywords
+        )
+
+        # 3. Evaluate answer keywords
+        answer_evaluation = evaluate_answer(
+            answer,
+            expected_keywords
+        ) if not should_refuse else None
+
+        # 4. Evaluate retrieval quality
+        chunks = search_documents(question, top_k=3)
+
+        retrieval_evaluation = evaluate_retrieval(
+            chunks,
+            expected_keywords
+        ) if not should_refuse else None
+
+        # 5. Calculate final status
+        passed = hallucination["passed"]
+
+        if not should_refuse:
+            passed = (
+                passed
+                and answer_evaluation["passed"]
+                and retrieval_evaluation["passed"]
+                and len(sources) > 0
+            )
+
+        results.append({
+            "question": question,
+            "answer": answer,
+            "sources": sources,
+            "answer_evaluation": answer_evaluation,
+            "retrieval_evaluation": retrieval_evaluation,
+            "hallucination_evaluation": hallucination,
+            "passed": passed
+        })
+
+    total = len(results)
+    passed = sum(1 for item in results if item["passed"])
+
+    return {
+        "total_tests": total,
+        "passed_tests": passed,
+        "failed_tests": total - passed,
+        "pass_rate": round((passed / total) * 100, 2) if total else 0,
+        "results": results
+    }
