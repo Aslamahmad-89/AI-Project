@@ -2,6 +2,42 @@
 from io import BytesIO
 from pypdf import PdfReader
 
+def validate_uploaded_file(uploaded_file):
+
+    allowed_extensions = [".pdf", ".txt"]
+    max_size = 10 * 1024 * 1024  # 10 MB
+
+    filename = uploaded_file.name.lower()
+
+    # Check extension
+    if not any(filename.endswith(ext) for ext in allowed_extensions):
+        raise ValueError(
+            "Only PDF and TXT files are supported."
+        )
+
+    # Check file size
+    file_size = uploaded_file.size
+
+    if file_size > max_size:
+        raise ValueError(
+            "File size exceeds the 10 MB limit."
+        )
+
+    if file_size == 0:
+        raise ValueError("Uploaded file is empty.")
+
+    # Check actual file content
+    file_bytes = uploaded_file.getvalue()
+
+    if filename.endswith(".pdf") and not file_bytes.startswith(b"%PDF-"):
+        raise ValueError("Invalid PDF file.")
+
+    if not file_bytes.strip():
+        raise ValueError("Uploaded file contains no data.")
+
+    return True
+
+
 
 def extract_text(uploaded_file):
 

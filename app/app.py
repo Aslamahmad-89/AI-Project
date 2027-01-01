@@ -57,6 +57,8 @@ from src.rag.rag_engine import ask_document_question
 from src.ai.evaluation import evaluate_retrieval
 from src.rag.vector_store import search_documents
 
+from src.ai.evaluation import run_rag_evaluation_suite
+
 
 
 
@@ -391,10 +393,21 @@ def main():
                             f"{result['chunks']} chunks stored."
                         )
 
+                    except ValueError as error:
+                            st.error(
+                                f"{uploaded_file.name}: {error}"
+                            )
+
+    
+
                     except Exception as error:
-                        st.error(
-                            f"Could not process {uploaded_file.name}: {error}"
-                        )
+                            st.error(
+                                f"Could not process {uploaded_file.name}: {error}"
+                            )
+
+
+
+
 
         # Document question-answering interface
 
@@ -656,6 +669,84 @@ def main():
                         st.write(source)
                 else:
                     st.warning("No document sources retrieved.")
+
+                # ==========================================
+# AI EVALUATION DASHBOARD
+# ==========================================
+
+        st.divider()
+
+        st.header("📊 AI Evaluation Dashboard")
+
+        st.write(
+            "Run multiple predefined tests to evaluate "
+            "the reliability of the RAG application."
+        )
+
+        default_test_cases = [
+            {
+                "question": "How many paid leaves do employees receive?",
+                "expected_keywords": ["20 paid leaves"],
+                "should_refuse": False
+            },
+            {
+                "question": "Is health insurance provided?",
+                "expected_keywords": ["health insurance"],
+                "should_refuse": False
+            },
+            {
+                "question": "What is the CEO's annual salary?",
+                "expected_keywords": [],
+                "should_refuse": True
+            }
+        ]
+
+        if st.button("🚀 Run Complete Evaluation Suite"):
+
+            with st.spinner("Running AI evaluation tests..."):
+
+                report = run_rag_evaluation_suite(default_test_cases)
+
+            st.subheader("Evaluation Summary")
+
+            col1, col2, col3, col4 = st.columns(4)
+
+            col1.metric("Total Tests", report["total_tests"])
+
+            col2.metric("Passed", report["passed_tests"])
+
+            col3.metric("Failed", report["failed_tests"])
+
+            col4.metric("Pass Rate", f"{report['pass_rate']}%")
+
+            st.subheader("Individual Test Results")
+
+            for index, result in enumerate(report["results"], start=1):
+
+                status = "✅ PASSED" if result["passed"] else "❌ FAILED"
+
+                with st.expander(f"Test {index}: {status}"):
+
+                    st.write("**Question:**", result["question"])
+
+                    st.write("**AI Answer:**", result["answer"])
+
+                    st.write(
+                        "**Hallucination Evaluation:**",
+                        result["hallucination_evaluation"]
+                    )
+
+                    st.write(
+                        "**Answer Evaluation:**",
+                        result["answer_evaluation"]
+                    )
+
+                    st.write(
+                        "**Retrieval Evaluation:**",
+                        result["retrieval_evaluation"]
+                    )
+
+                    st.write("**Sources:**", result["sources"])    
 
 
 
