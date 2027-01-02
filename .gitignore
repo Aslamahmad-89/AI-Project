@@ -9,21 +9,28 @@ __pycache__/
 venv/
 env/
 
-# Environment variables and secrets
+# Environment variables
 .env
-.streamlit/secrets.toml
+.env.*
 
 # Jupyter
 .ipynb_checkpoints/
 
-# Logs
+# Testing and coverage
+.pytest_cache/
+.coverage
+htmlcov/
+
+# ChromaDB
+chroma_db/
+
+# Streamlit
+.streamlit/secrets.toml
+
+# Generated files
 *.log
-
-# Generated data
-data/raw/*
-data/processed/*
-
-# OS files
 .DS_Store
 Thumbs.db
-chroma_db/
+
+# IDE
+.vscode/

@@ -2,6 +2,7 @@
 from io import BytesIO
 from pypdf import PdfReader
 
+
 def validate_uploaded_file(uploaded_file):
 
     allowed_extensions = [".pdf", ".txt"]
@@ -36,7 +37,6 @@ def validate_uploaded_file(uploaded_file):
         raise ValueError("Uploaded file contains no data.")
 
     return True
-
 
 
 def extract_text(uploaded_file):
@@ -79,6 +79,15 @@ def split_into_chunks(
     chunk_size=800,
     overlap=120
 ):
+    """
+    Split text into character-based chunks.
+
+    chunk_size: Maximum characters per chunk.
+    overlap: Number of overlapping characters.
+    """
+
+    if not isinstance(text, str):
+        raise TypeError("Text must be a string.")
 
     if chunk_size <= 0:
         raise ValueError("chunk_size must be positive.")
@@ -88,21 +97,25 @@ def split_into_chunks(
             "Overlap must be smaller than chunk size."
         )
 
-    words = text.split()
+    if not text.strip():
+        return []
 
     chunks = []
-
     start = 0
+    text_length = len(text)
 
-    while start < len(words):
+    while start < text_length:
 
-        end = start + chunk_size
+        end = min(start + chunk_size, text_length)
 
-        chunk = " ".join(words[start:end])
+        chunk = text[start:end].strip()
 
-        if chunk.strip():
+        if chunk:
             chunks.append(chunk)
 
-        start += chunk_size - overlap
+        if end >= text_length:
+            break
+
+        start = end - overlap
 
     return chunks
